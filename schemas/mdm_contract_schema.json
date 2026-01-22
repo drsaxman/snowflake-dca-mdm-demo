@@ -1,0 +1,466 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://company.com/schemas/mdm-contract-v1.json",
+  "title": "MDM Data Contract Schema",
+  "description": "JSON Schema for validating MDM data contracts",
+  "type": "object",
+  "required": ["contract", "schema"],
+  "properties": {
+    "contract": {
+      "type": "object",
+      "required": ["id", "version", "status", "type"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique contract identifier",
+          "pattern": "^[a-z][a-z0-9_]*_v[0-9]+$"
+        },
+        "version": {
+          "type": "string",
+          "description": "Semantic version",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "RETIRED"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["SOURCE_INBOUND", "GOLDEN_RECORD", "SEMANTIC", "PRODUCT"]
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["MDM_CUSTOMER", "MDM_PRODUCT", "MDM_SUPPLIER", "MDM_LOCATION"]
+        },
+        "created": {
+          "type": "string",
+          "format": "date"
+        },
+        "last_updated": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "required": ["team", "system", "owner"],
+      "properties": {
+        "team": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "owner": {
+          "type": "string",
+          "format": "email"
+        },
+        "contact_slack": {
+          "type": "string"
+        },
+        "business_unit": {
+          "type": "string"
+        },
+        "cost_center": {
+          "type": "string"
+        }
+      }
+    },
+    "schema": {
+      "type": "object",
+      "required": ["database", "schema", "table"],
+      "properties": {
+        "database": {
+          "type": "string"
+        },
+        "schema": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "primary_key": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "not_null": {
+                "type": "boolean"
+              },
+              "unique": {
+                "type": "boolean"
+              },
+              "min_length": {
+                "type": "integer"
+              },
+              "max_length": {
+                "type": "integer"
+              },
+              "min_value": {
+                "type": "number"
+              },
+              "max_value": {
+                "type": "number"
+              },
+              "default": {
+                "type": "string"
+              },
+              "accepted_values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "object",
+            "properties": {
+              "DATA_CLASSIFICATION": {
+                "type": "string",
+                "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]
+              },
+              "PII_TYPE": {
+                "type": "string",
+                "enum": ["NONE", "MINIMAL", "MODERATE", "HIGH", "EXTREME"]
+              },
+              "AI_ALLOWED": {
+                "type": ["boolean", "string"],
+                "enum": [true, false, "PSEUDONYMIZED_ONLY"]
+              },
+              "RESIDENCY_REGION": {
+                "type": "string"
+              },
+              "MDM_DOMAIN": {
+                "type": "string"
+              },
+              "MDM_STATUS": {
+                "type": "string",
+                "enum": ["RAW", "CANDIDATE", "GOLDEN"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "sla": {
+      "type": "object",
+      "properties": {
+        "freshness": {
+          "type": "object",
+          "properties": {
+            "max_age_hours": {
+              "type": "integer"
+            },
+            "expected_frequency": {
+              "type": "string",
+              "enum": ["HOURLY", "DAILY", "WEEKLY", "MONTHLY"]
+            },
+            "load_window_start": {
+              "type": "string"
+            },
+            "load_window_end": {
+              "type": "string"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "target_lag": {
+              "type": "string"
+            }
+          }
+        },
+        "completeness": {
+          "type": "object",
+          "properties": {
+            "min_record_count": {
+              "type": "integer"
+            },
+            "max_null_rate_critical": {
+              "type": "number"
+            },
+            "max_null_rate_important": {
+              "type": "number"
+            }
+          }
+        },
+        "availability": {
+          "type": "object",
+          "properties": {
+            "uptime_percentage": {
+              "type": "number"
+            },
+            "recovery_time_objective": {
+              "type": "string"
+            }
+          }
+        },
+        "volume": {
+          "type": "object",
+          "properties": {
+            "expected_daily_records": {
+              "type": "integer"
+            },
+            "variance_threshold": {
+              "type": "string"
+            },
+            "alert_on_zero_records": {
+              "type": "boolean"
+            }
+          }
+        },
+        "quality": {
+          "type": "object",
+          "properties": {
+            "min_match_confidence": {
+              "type": "number"
+            },
+            "min_data_quality_score": {
+              "type": "integer"
+            },
+            "max_pending_review": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "quality_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "name", "type", "severity"],
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "column": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": ["not_null", "not_empty", "unique", "unique_combination", "regex", "range", "accepted_values", "custom_sql"]
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "min_value": {
+            "type": "number"
+          },
+          "max_value": {
+            "type": "number"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["INFO", "WARNING", "ERROR", "CRITICAL"]
+          },
+          "threshold": {
+            "type": "integer"
+          },
+          "allow_null": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "properties": {
+        "classification": {
+          "type": "string",
+          "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"]
+        },
+        "residency_requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "retention": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["TIME_BASED", "EVENT_BASED", "INDEFINITE"]
+            },
+            "duration_days": {
+              "type": "integer"
+            },
+            "archive_policy": {
+              "type": "string",
+              "enum": ["DELETE", "COLD_STORAGE", "ARCHIVE"]
+            },
+            "legal_hold": {
+              "type": "boolean"
+            }
+          }
+        },
+        "ai_eligibility": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": ["boolean", "string"]
+            },
+            "excluded_columns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "require_anonymization": {
+              "type": "boolean"
+            }
+          }
+        },
+        "access_control": {
+          "type": "object",
+          "properties": {
+            "default_role": {
+              "type": "string"
+            },
+            "consumer_roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "sensitive_role": {
+              "type": "string"
+            },
+            "pii_role": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "lineage": {
+      "type": "object",
+      "properties": {
+        "source_systems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "system": {
+                "type": "string"
+              },
+              "table": {
+                "type": "string"
+              },
+              "contract_id": {
+                "type": "string"
+              },
+              "extraction_method": {
+                "type": "string"
+              },
+              "schedule": {
+                "type": "string"
+              },
+              "relationship": {
+                "type": "string",
+                "enum": ["ONE_TO_ONE", "ONE_TO_MANY", "MANY_TO_ONE", "MANY_TO_MANY"]
+              }
+            }
+          }
+        },
+        "upstream_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "downstream_dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "consumers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["team", "contact", "use_case"],
+        "properties": {
+          "team": {
+            "type": "string"
+          },
+          "contact": {
+            "type": "string",
+            "format": "email"
+          },
+          "use_case": {
+            "type": "string"
+          },
+          "access_level": {
+            "type": "string",
+            "enum": ["READ", "WRITE", "ADMIN"]
+          },
+          "semantic_view": {
+            "type": "string"
+          },
+          "sla_required": {
+            "type": "boolean"
+          },
+          "require_pseudonymization": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

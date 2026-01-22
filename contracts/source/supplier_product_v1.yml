@@ -1,0 +1,596 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA CONTRACT: Supplier Building Materials Product Data
+# ═══════════════════════════════════════════════════════════════════════════════
+# Owner: Data Engineering | Classification: INTERNAL | AI: ALLOWED
+# ═══════════════════════════════════════════════════════════════════════════════
+
+contract:
+  id: supplier_product_v1
+  version: 1.0.0
+  status: ACTIVE
+  type: SOURCE_INBOUND
+  domain: MDM_PRODUCT
+  created: 2024-01-20
+  last_updated: 2024-01-20
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Producer Information
+# ─────────────────────────────────────────────────────────────────────────────────
+producer:
+  team: Supply Chain Operations
+  system: SUPPLIER_CATALOG
+  owner: supply-chain@company.com
+  contact_slack: "#supply-chain-data"
+  business_unit: Operations
+  cost_center: CC-2001
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Schema Definition
+# ─────────────────────────────────────────────────────────────────────────────────
+schema:
+  database: RAW_DEV
+  schema: RAW_SUPPLIER
+  table: PRODUCT_RAW
+  description: "Building materials catalog from Ferguson, HD Supply, and other major suppliers"
+  primary_key:
+    - SUPPLIER_PRODUCT_ID
+    - _VALID_FROM
+
+columns:
+  - name: SUPPLIER_PRODUCT_ID
+    type: VARCHAR(50)
+    description: "Supplier-specific product identifier"
+    constraints:
+      not_null: true
+      unique: false  # Unique per _VALID_FROM
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: PRODUCT
+
+  - name: SUPPLIER_CODE
+    type: VARCHAR(20)
+    description: "Supplier identifier code"
+    constraints:
+      not_null: true
+      accepted_values:
+        - FERGUSON
+        - HDSUPPLY
+        - GRAINGER
+        - FASTENAL
+        - APPLIED
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: SUPPLIER_SKU
+    type: VARCHAR(50)
+    description: "Supplier's internal SKU"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: PRODUCT_NAME
+    type: VARCHAR(500)
+    description: "Product name/description"
+    constraints:
+      not_null: true
+      min_length: 3
+      max_length: 500
+    tests:
+      - not_empty
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: PRODUCT_DESCRIPTION
+    type: VARCHAR(4000)
+    description: "Detailed product description"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: CATEGORY_L1
+    type: VARCHAR(100)
+    description: "Top-level product category"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATEGORY_L2
+    type: VARCHAR(100)
+    description: "Second-level product category"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATEGORY_L3
+    type: VARCHAR(100)
+    description: "Third-level product category"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: MANUFACTURER_NAME
+    type: VARCHAR(255)
+    description: "Product manufacturer name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: MANUFACTURER_PART_NUMBER
+    type: VARCHAR(100)
+    description: "Manufacturer's part number (MPN)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: UPC_CODE
+    type: VARCHAR(20)
+    description: "Universal Product Code"
+    constraints:
+      not_null: false
+    tests:
+      - numeric_only
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: GTIN
+    type: VARCHAR(20)
+    description: "Global Trade Item Number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: UNIT_OF_MEASURE
+    type: VARCHAR(20)
+    description: "Unit of measure (EA, BX, CS, FT, etc.)"
+    constraints:
+      not_null: true
+      accepted_values:
+        - EA
+        - BX
+        - CS
+        - FT
+        - LF
+        - SF
+        - CY
+        - GAL
+        - LB
+        - TON
+        - PK
+        - RL
+        - CT
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: PACK_SIZE
+    type: NUMBER(10,2)
+    description: "Quantity per pack/case"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: LIST_PRICE
+    type: NUMBER(18,4)
+    description: "Supplier list price"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: true
+
+  - name: CURRENCY_CODE
+    type: VARCHAR(3)
+    description: "Price currency code (ISO 4217)"
+    constraints:
+      not_null: false
+      accepted_values:
+        - USD
+        - CAD
+        - MXN
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CONTRACT_PRICE
+    type: NUMBER(18,4)
+    description: "Contracted/negotiated price"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: RESTRICTED
+      AI_ALLOWED: false
+
+  - name: BRAND
+    type: VARCHAR(100)
+    description: "Product brand name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: MATERIAL
+    type: VARCHAR(100)
+    description: "Primary material (copper, PVC, steel, etc.)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: SIZE_DIMENSION
+    type: VARCHAR(100)
+    description: "Size or dimensions"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: COLOR
+    type: VARCHAR(50)
+    description: "Product color"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: WEIGHT_LBS
+    type: NUMBER(12,4)
+    description: "Product weight in pounds"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: LEAD_TIME_DAYS
+    type: NUMBER(5)
+    description: "Standard lead time in days"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: MIN_ORDER_QTY
+    type: NUMBER(10)
+    description: "Minimum order quantity"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: INVENTORY_STATUS
+    type: VARCHAR(20)
+    description: "Availability status"
+    constraints:
+      not_null: false
+      accepted_values:
+        - IN_STOCK
+        - LOW_STOCK
+        - OUT_OF_STOCK
+        - DISCONTINUED
+        - SPECIAL_ORDER
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: IS_HAZARDOUS
+    type: BOOLEAN
+    description: "Hazardous material flag"
+    constraints:
+      not_null: true
+      default: "FALSE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATALOG_PAGE
+    type: VARCHAR(20)
+    description: "Catalog page reference"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: EFFECTIVE_DATE
+    type: DATE
+    description: "Price/info effective date"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: EXPIRATION_DATE
+    type: DATE
+    description: "Price/info expiration date"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: LAST_UPDATED
+    type: TIMESTAMP_NTZ
+    description: "Supplier record last update"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # System Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: _SOURCE_SYSTEM
+    type: VARCHAR(50)
+    description: "Source supplier system"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _SOURCE_ID
+    type: VARCHAR(255)
+    description: "Original source record identifier"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _LOADED_AT
+    type: TIMESTAMP_NTZ
+    description: "Record load timestamp"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _ROW_HASH
+    type: VARCHAR(64)
+    description: "SHA-256 hash for change detection"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_FROM
+    type: TIMESTAMP_NTZ
+    description: "SCD Type 2 - Record validity start"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_TO
+    type: TIMESTAMP_NTZ
+    description: "SCD Type 2 - Record validity end"
+    constraints:
+      not_null: true
+      default: "'9999-12-31 23:59:59'"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _IS_CURRENT
+    type: BOOLEAN
+    description: "SCD Type 2 - Current record flag"
+    constraints:
+      not_null: true
+      default: "TRUE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VERSION
+    type: NUMBER(10)
+    description: "Record version number"
+    constraints:
+      not_null: true
+      default: "1"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# SLA (Service Level Agreement)
+# ─────────────────────────────────────────────────────────────────────────────────
+sla:
+  freshness:
+    max_age_hours: 24
+    expected_frequency: DAILY
+    load_window_start: "03:00"
+    load_window_end: "05:00"
+    timezone: UTC
+  
+  completeness:
+    min_record_count: 80000
+    max_null_rate_critical: 0.01  # SUPPLIER_PRODUCT_ID, PRODUCT_NAME
+    max_null_rate_important: 0.20 # UPC_CODE, MANUFACTURER_PART_NUMBER
+  
+  availability:
+    uptime_percentage: 99.0
+    recovery_time_objective: 4h
+  
+  volume:
+    expected_daily_records: 5000
+    variance_threshold: 100%  # Products can vary significantly
+    alert_on_zero_records: true
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Data Quality Rules
+# ─────────────────────────────────────────────────────────────────────────────────
+quality_rules:
+  - rule_id: PROD_001
+    name: valid_supplier_product_id
+    description: "Supplier Product ID must not be null"
+    column: SUPPLIER_PRODUCT_ID
+    type: not_null
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: PROD_002
+    name: valid_product_name
+    description: "Product name must not be empty"
+    column: PRODUCT_NAME
+    type: not_empty
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: PROD_003
+    name: valid_supplier_code
+    description: "Supplier code must be from approved list"
+    column: SUPPLIER_CODE
+    type: accepted_values
+    values:
+      - FERGUSON
+      - HDSUPPLY
+      - GRAINGER
+      - FASTENAL
+      - APPLIED
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: PROD_004
+    name: positive_list_price
+    description: "List price must be positive"
+    column: LIST_PRICE
+    type: range
+    min_value: 0.01
+    severity: ERROR
+    threshold: 0
+    allow_null: true
+
+  - rule_id: PROD_005
+    name: valid_uom
+    description: "Unit of measure must be valid"
+    column: UNIT_OF_MEASURE
+    type: accepted_values
+    values:
+      - EA
+      - BX
+      - CS
+      - FT
+      - LF
+      - SF
+      - CY
+      - GAL
+      - LB
+      - TON
+      - PK
+      - RL
+      - CT
+    severity: ERROR
+    threshold: 1
+
+  - rule_id: PROD_006
+    name: upc_numeric
+    description: "UPC code should contain only numbers"
+    column: UPC_CODE
+    type: regex
+    pattern: "^[0-9]+$"
+    severity: WARNING
+    threshold: 5
+    allow_null: true
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Governance Settings
+# ─────────────────────────────────────────────────────────────────────────────────
+governance:
+  classification: INTERNAL
+  residency_requirements:
+    - US
+  retention:
+    type: TIME_BASED
+    duration_days: 1095  # 3 years
+    archive_policy: DELETE
+    legal_hold: false
+  
+  ai_eligibility:
+    allowed: true
+    excluded_columns:
+      - CONTRACT_PRICE
+    require_anonymization: false
+  
+  access_control:
+    default_role: DATA_ENGINEER
+    sensitive_role: FINANCE
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Lineage
+# ─────────────────────────────────────────────────────────────────────────────────
+lineage:
+  source_systems:
+    - system: FERGUSON_CATALOG
+      extraction_method: API
+      schedule: "0 3 * * *"
+    - system: HDSUPPLY_CATALOG
+      extraction_method: SFTP
+      schedule: "0 3 * * *"
+    - system: GRAINGER_CATALOG
+      extraction_method: API
+      schedule: "0 3 * * *"
+  
+  downstream_dependencies:
+    - MDM_GOLDEN.PRODUCT_MATCH_CANDIDATES
+    - MDM_GOLDEN.GOLDEN_PRODUCT
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Consumers
+# ─────────────────────────────────────────────────────────────────────────────────
+consumers:
+  - team: MDM Platform
+    contact: mdm-platform@company.com
+    use_case: "Product matching and golden record creation"
+    access_level: READ
+    sla_required: true
+  
+  - team: Procurement
+    contact: procurement@company.com
+    use_case: "Sourcing and pricing analysis"
+    access_level: READ
+    sla_required: true
+  
+  - team: E-Commerce
+    contact: ecommerce@company.com
+    use_case: "Product catalog syndication"
+    access_level: READ
+    sla_required: true

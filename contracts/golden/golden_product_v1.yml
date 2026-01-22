@@ -1,0 +1,577 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA CONTRACT: Golden Product Master Record
+# ═══════════════════════════════════════════════════════════════════════════════
+# Owner: MDM Platform Team | Classification: INTERNAL | AI: ALLOWED
+# ═══════════════════════════════════════════════════════════════════════════════
+
+contract:
+  id: golden_product_v1
+  version: 1.0.0
+  status: ACTIVE
+  type: GOLDEN_RECORD
+  domain: MDM_PRODUCT
+  created: 2024-01-20
+  last_updated: 2024-01-20
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Producer Information
+# ─────────────────────────────────────────────────────────────────────────────────
+producer:
+  team: MDM Platform
+  system: SNOWFLAKE_MDM
+  owner: mdm-platform@company.com
+  contact_slack: "#mdm-platform"
+  business_unit: Enterprise Data
+  cost_center: CC-1001
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Schema Definition
+# ─────────────────────────────────────────────────────────────────────────────────
+schema:
+  database: CURATED_DEV
+  schema: MDM_GOLDEN
+  table: GOLDEN_PRODUCT
+  description: "Unified product golden record from multiple suppliers with SCD Type 6"
+  primary_key:
+    - GOLDEN_PRODUCT_ID
+    - _VALID_FROM
+
+columns:
+  - name: GOLDEN_PRODUCT_ID
+    type: VARCHAR(36)
+    description: "UUID for the golden product record"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: PRODUCT
+      MDM_STATUS: GOLDEN
+
+  - name: PRODUCT_NAME
+    type: VARCHAR(500)
+    description: "Unified product name"
+    constraints:
+      not_null: true
+      min_length: 3
+    tests:
+      - not_empty
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: PREV_PRODUCT_NAME
+    type: VARCHAR(500)
+    description: "SCD Type 6 - Previous product name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: PRODUCT_DESCRIPTION
+    type: VARCHAR(4000)
+    description: "Unified product description"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATEGORY_L1
+    type: VARCHAR(100)
+    description: "Standardized top-level category"
+    constraints:
+      not_null: false
+      accepted_values:
+        - PLUMBING
+        - HVAC
+        - ELECTRICAL
+        - BUILDING_MATERIALS
+        - INDUSTRIAL_SUPPLIES
+        - SAFETY_EQUIPMENT
+        - TOOLS
+        - FASTENERS
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATEGORY_L2
+    type: VARCHAR(100)
+    description: "Standardized second-level category"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CATEGORY_L3
+    type: VARCHAR(100)
+    description: "Standardized third-level category"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: MANUFACTURER_NAME
+    type: VARCHAR(255)
+    description: "Standardized manufacturer name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: PREV_MANUFACTURER_NAME
+    type: VARCHAR(255)
+    description: "SCD Type 6 - Previous manufacturer"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: MANUFACTURER_PART_NUMBER
+    type: VARCHAR(100)
+    description: "Manufacturer part number (MPN)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: UPC_CODE
+    type: VARCHAR(20)
+    description: "Universal Product Code (canonical)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: GTIN
+    type: VARCHAR(20)
+    description: "Global Trade Item Number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: BRAND
+    type: VARCHAR(100)
+    description: "Standardized brand name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: PRODUCT
+
+  - name: MATERIAL
+    type: VARCHAR(100)
+    description: "Primary material (standardized)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: SIZE_DIMENSION
+    type: VARCHAR(100)
+    description: "Standardized size/dimensions"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: COLOR
+    type: VARCHAR(50)
+    description: "Standardized color"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: UNIT_OF_MEASURE
+    type: VARCHAR(20)
+    description: "Standard unit of measure"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: WEIGHT_LBS
+    type: NUMBER(12,4)
+    description: "Product weight in pounds (averaged/best)"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: IS_HAZARDOUS
+    type: BOOLEAN
+    description: "Hazardous material flag"
+    constraints:
+      not_null: true
+      default: "FALSE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Pricing Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: AVG_LIST_PRICE
+    type: NUMBER(18,4)
+    description: "Average list price across suppliers"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: true
+
+  - name: MIN_LIST_PRICE
+    type: NUMBER(18,4)
+    description: "Minimum list price across suppliers"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: true
+
+  - name: MAX_LIST_PRICE
+    type: NUMBER(18,4)
+    description: "Maximum list price across suppliers"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: true
+
+  - name: PRICE_VARIANCE_PCT
+    type: NUMBER(5,2)
+    description: "Price variance percentage across suppliers"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: BEST_SUPPLIER_CODE
+    type: VARCHAR(20)
+    description: "Supplier with best (lowest) price"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Source Linkage Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: SUPPLIER_PRODUCT_IDS
+    type: OBJECT
+    description: "Map of supplier codes to their product IDs"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: PRODUCT
+
+  - name: SUPPLIER_CODES
+    type: ARRAY
+    description: "List of suppliers carrying this product"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: SOURCE_RECORD_COUNT
+    type: NUMBER(5)
+    description: "Number of supplier records linked"
+    constraints:
+      not_null: true
+      min_value: 1
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # MDM Status and Quality Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: MATCH_GROUP_ID
+    type: VARCHAR(36)
+    description: "Match group this golden record represents"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: PRODUCT
+
+  - name: MATCH_CONFIDENCE
+    type: NUMBER(5,4)
+    description: "Overall match confidence score (0-1)"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 1
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: MATCH_METHOD
+    type: VARCHAR(50)
+    description: "Method used for matching"
+    constraints:
+      not_null: true
+      accepted_values:
+        - UPC_EXACT
+        - MPN_EXACT
+        - GTIN_EXACT
+        - FUZZY_NAME
+        - AI_CORTEX
+        - MANUAL
+        - SINGLETON
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: REVIEW_STATUS
+    type: VARCHAR(20)
+    description: "Review status for the golden record"
+    constraints:
+      not_null: true
+      accepted_values:
+        - AUTO_MERGED
+        - PENDING_REVIEW
+        - MANUALLY_APPROVED
+        - MANUALLY_REJECTED
+        - NEEDS_INVESTIGATION
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: DATA_QUALITY_SCORE
+    type: NUMBER(3)
+    description: "Data quality score 0-100"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 100
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: ATTRIBUTE_COMPLETENESS
+    type: NUMBER(5,2)
+    description: "Percentage of filled attributes"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 100
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # SCD Type 6 Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: _VALID_FROM
+    type: TIMESTAMP_NTZ
+    description: "Record validity start"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_TO
+    type: TIMESTAMP_NTZ
+    description: "Record validity end"
+    constraints:
+      not_null: true
+      default: "'9999-12-31 23:59:59'"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _IS_CURRENT
+    type: BOOLEAN
+    description: "Current record flag"
+    constraints:
+      not_null: true
+      default: "TRUE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VERSION
+    type: NUMBER(10)
+    description: "Record version number"
+    constraints:
+      not_null: true
+      default: "1"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _CREATED_AT
+    type: TIMESTAMP_NTZ
+    description: "Golden record creation timestamp"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _UPDATED_AT
+    type: TIMESTAMP_NTZ
+    description: "Golden record last update timestamp"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# SLA (Service Level Agreement)
+# ─────────────────────────────────────────────────────────────────────────────────
+sla:
+  freshness:
+    max_age_hours: 4
+    expected_frequency: HOURLY
+    target_lag: "1 HOUR"
+    timezone: UTC
+  
+  completeness:
+    min_record_count: 70000  # Expect some deduplication from 100K
+    max_null_rate_critical: 0.00  # GOLDEN_PRODUCT_ID, PRODUCT_NAME
+    max_null_rate_important: 0.15 # UPC_CODE, MANUFACTURER_PART_NUMBER
+  
+  availability:
+    uptime_percentage: 99.9
+    recovery_time_objective: 1h
+  
+  quality:
+    min_match_confidence: 0.60
+    min_data_quality_score: 50
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Data Quality Rules
+# ─────────────────────────────────────────────────────────────────────────────────
+quality_rules:
+  - rule_id: GPROD_001
+    name: valid_golden_product_id
+    description: "Golden Product ID must be a valid UUID"
+    column: GOLDEN_PRODUCT_ID
+    type: regex
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GPROD_002
+    name: product_name_not_empty
+    description: "Product name must not be empty"
+    column: PRODUCT_NAME
+    type: not_empty
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GPROD_003
+    name: at_least_one_supplier
+    description: "Golden product must link to at least one supplier"
+    column: SOURCE_RECORD_COUNT
+    type: range
+    min_value: 1
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GPROD_004
+    name: valid_category
+    description: "Top category must be from standard taxonomy"
+    column: CATEGORY_L1
+    type: accepted_values
+    values:
+      - PLUMBING
+      - HVAC
+      - ELECTRICAL
+      - BUILDING_MATERIALS
+      - INDUSTRIAL_SUPPLIES
+      - SAFETY_EQUIPMENT
+      - TOOLS
+      - FASTENERS
+    severity: WARNING
+    threshold: 5
+    allow_null: true
+
+  - rule_id: GPROD_005
+    name: price_sanity_check
+    description: "Min price should be less than or equal to max price"
+    type: custom_sql
+    sql: "MIN_LIST_PRICE <= MAX_LIST_PRICE OR MIN_LIST_PRICE IS NULL"
+    severity: ERROR
+    threshold: 0
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Governance Settings
+# ─────────────────────────────────────────────────────────────────────────────────
+governance:
+  classification: INTERNAL
+  residency_requirements:
+    - US
+  retention:
+    type: TIME_BASED
+    duration_days: 1095  # 3 years
+    archive_policy: DELETE
+    legal_hold: false
+  
+  ai_eligibility:
+    allowed: true
+    excluded_columns: []
+    require_anonymization: false
+  
+  access_control:
+    default_role: MDM_STEWARD
+    consumer_roles:
+      - SALES_OPS
+      - PROCUREMENT
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Lineage
+# ─────────────────────────────────────────────────────────────────────────────────
+lineage:
+  source_systems:
+    - contract_id: supplier_product_v1
+      relationship: MANY_TO_ONE
+  
+  upstream_dependencies:
+    - MDM_MATCHING.PRODUCT_MATCH_CANDIDATES
+    - MDM_MATCHING.PRODUCT_MATCH_GROUPS
+  
+  downstream_dependencies:
+    - SEM_DEV.SEM_MDM.PRODUCT_CATALOG
+    - SEM_DEV.SEM_MDM.PRODUCT_PRICING
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Consumers
+# ─────────────────────────────────────────────────────────────────────────────────
+consumers:
+  - team: Sales Operations
+    contact: sales-ops@company.com
+    use_case: "Product catalog, pricing lookup"
+    access_level: READ
+    sla_required: true
+  
+  - team: Procurement
+    contact: procurement@company.com
+    use_case: "Sourcing, supplier comparison"
+    access_level: READ
+    sla_required: true
+  
+  - team: E-Commerce
+    contact: ecommerce@company.com
+    use_case: "Online catalog syndication"
+    access_level: READ
+    sla_required: true

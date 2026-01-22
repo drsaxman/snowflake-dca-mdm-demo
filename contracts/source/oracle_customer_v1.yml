@@ -1,0 +1,491 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA CONTRACT: Oracle Customer Source Data
+# ═══════════════════════════════════════════════════════════════════════════════
+# Owner: Data Engineering | Classification: INTERNAL | AI: PSEUDONYMIZED_ONLY
+# ═══════════════════════════════════════════════════════════════════════════════
+
+contract:
+  id: oracle_customer_v1
+  version: 1.0.0
+  status: ACTIVE
+  type: SOURCE_INBOUND
+  domain: MDM_CUSTOMER
+  created: 2024-01-20
+  last_updated: 2024-01-20
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Producer Information
+# ─────────────────────────────────────────────────────────────────────────────────
+producer:
+  team: Finance Operations
+  system: ORACLE_ERP
+  owner: finance-ops@company.com
+  contact_slack: "#finance-data"
+  business_unit: Finance
+  cost_center: CC-3001
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Schema Definition
+# ─────────────────────────────────────────────────────────────────────────────────
+schema:
+  database: RAW_DEV
+  schema: RAW_ORACLE
+  table: CUSTOMER_RAW
+  description: "Customer master records from Oracle ERP system including financial data"
+  primary_key:
+    - ORACLE_CUSTOMER_ID
+    - _VALID_FROM
+
+columns:
+  - name: ORACLE_CUSTOMER_ID
+    type: VARCHAR(30)
+    description: "Oracle Customer ID - unique identifier in Oracle"
+    constraints:
+      not_null: true
+      unique: false  # Unique per _VALID_FROM
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+
+  - name: CUSTOMER_NUMBER
+    type: VARCHAR(30)
+    description: "Oracle Customer Number - business key"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+
+  - name: CUSTOMER_NAME
+    type: VARCHAR(360)
+    description: "Customer legal entity name"
+    constraints:
+      not_null: true
+      min_length: 2
+      max_length: 360
+    tests:
+      - not_empty
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: NONE
+      AI_ALLOWED: true
+      MDM_DOMAIN: CUSTOMER
+
+  - name: ADDRESS_LINE1
+    type: VARCHAR(240)
+    description: "Primary address line"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+      RESIDENCY_REGION: ORIGIN
+
+  - name: ADDRESS_LINE2
+    type: VARCHAR(240)
+    description: "Secondary address line"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+      RESIDENCY_REGION: ORIGIN
+
+  - name: CITY
+    type: VARCHAR(60)
+    description: "City name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: STATE_PROVINCE
+    type: VARCHAR(60)
+    description: "State or province"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: POSTAL_CODE
+    type: VARCHAR(20)
+    description: "Postal/ZIP code"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MINIMAL
+      AI_ALLOWED: true
+
+  - name: COUNTRY
+    type: VARCHAR(60)
+    description: "Country name or code"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      RESIDENCY_REGION: ORIGIN
+
+  - name: PHONE_NUMBER
+    type: VARCHAR(40)
+    description: "Primary phone number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: FAX_NUMBER
+    type: VARCHAR(40)
+    description: "Fax number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MINIMAL
+      AI_ALLOWED: true
+
+  - name: EMAIL_ADDRESS
+    type: VARCHAR(240)
+    description: "Primary email address"
+    constraints:
+      not_null: false
+    tests:
+      - email_format
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      PII_TYPE: HIGH
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: CUSTOMER_TYPE
+    type: VARCHAR(30)
+    description: "Customer classification type"
+    constraints:
+      not_null: false
+      accepted_values:
+        - DIRECT
+        - DISTRIBUTOR
+        - OEM
+        - GOVERNMENT
+        - INTERNAL
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CREDIT_CLASSIFICATION
+    type: VARCHAR(30)
+    description: "Credit risk classification"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: false
+
+  - name: CREDIT_LIMIT
+    type: NUMBER(18,2)
+    description: "Customer credit limit amount"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: false
+
+  - name: PAYMENT_TERMS
+    type: VARCHAR(30)
+    description: "Payment terms code (NET30, NET60, etc.)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: TAX_ID
+    type: VARCHAR(30)
+    description: "Tax identification number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: RESTRICTED
+      PII_TYPE: HIGH
+      AI_ALLOWED: false
+      RESIDENCY_REGION: ORIGIN
+
+  - name: DUNS_NUMBER
+    type: VARCHAR(20)
+    description: "D&B DUNS number"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: CUSTOMER
+
+  - name: SITE_USE_CODE
+    type: VARCHAR(30)
+    description: "Site use purpose code"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: ACCOUNT_ESTABLISHED_DATE
+    type: DATE
+    description: "Date customer account was established"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CREATION_DATE
+    type: TIMESTAMP_NTZ
+    description: "Oracle record creation date"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: LAST_UPDATE_DATE
+    type: TIMESTAMP_NTZ
+    description: "Oracle record last update date"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: STATUS
+    type: VARCHAR(1)
+    description: "Customer status (A=Active, I=Inactive)"
+    constraints:
+      not_null: true
+      accepted_values:
+        - A
+        - I
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # System Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: _SOURCE_SYSTEM
+    type: VARCHAR(50)
+    description: "Source system identifier"
+    constraints:
+      not_null: true
+      default: "'ORACLE_ERP'"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _SOURCE_ID
+    type: VARCHAR(255)
+    description: "Original source record identifier"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _LOADED_AT
+    type: TIMESTAMP_NTZ
+    description: "Record load timestamp into Snowflake"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _ROW_HASH
+    type: VARCHAR(64)
+    description: "SHA-256 hash of business columns for change detection"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_FROM
+    type: TIMESTAMP_NTZ
+    description: "SCD Type 2 - Record validity start"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_TO
+    type: TIMESTAMP_NTZ
+    description: "SCD Type 2 - Record validity end"
+    constraints:
+      not_null: true
+      default: "'9999-12-31 23:59:59'"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _IS_CURRENT
+    type: BOOLEAN
+    description: "SCD Type 2 - Current record flag"
+    constraints:
+      not_null: true
+      default: "TRUE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VERSION
+    type: NUMBER(10)
+    description: "Record version number"
+    constraints:
+      not_null: true
+      default: "1"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# SLA (Service Level Agreement)
+# ─────────────────────────────────────────────────────────────────────────────────
+sla:
+  freshness:
+    max_age_hours: 24
+    expected_frequency: DAILY
+    load_window_start: "02:00"
+    load_window_end: "04:00"
+    timezone: UTC
+  
+  completeness:
+    min_record_count: 10000
+    max_null_rate_critical: 0.01  # 1% for ORACLE_CUSTOMER_ID, STATUS
+    max_null_rate_important: 0.10 # 10% for EMAIL_ADDRESS, PHONE_NUMBER
+  
+  availability:
+    uptime_percentage: 99.5
+    recovery_time_objective: 4h
+  
+  volume:
+    expected_daily_records: 150
+    variance_threshold: 50%
+    alert_on_zero_records: true
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Data Quality Rules
+# ─────────────────────────────────────────────────────────────────────────────────
+quality_rules:
+  - rule_id: ORACLE_001
+    name: valid_oracle_customer_id
+    description: "Oracle Customer ID must not be null"
+    column: ORACLE_CUSTOMER_ID
+    type: not_null
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: ORACLE_002
+    name: unique_customer_per_version
+    description: "Oracle Customer ID must be unique per version"
+    columns:
+      - ORACLE_CUSTOMER_ID
+      - _VALID_FROM
+    type: unique_combination
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: ORACLE_003
+    name: valid_email_format
+    description: "Email must match valid pattern when present"
+    column: EMAIL_ADDRESS
+    type: regex
+    pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+    severity: WARNING
+    threshold: 5
+    allow_null: true
+
+  - rule_id: ORACLE_004
+    name: valid_status
+    description: "Status must be A or I"
+    column: STATUS
+    type: accepted_values
+    values:
+      - A
+      - I
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: ORACLE_005
+    name: credit_limit_non_negative
+    description: "Credit limit cannot be negative"
+    column: CREDIT_LIMIT
+    type: range
+    min_value: 0
+    severity: ERROR
+    threshold: 0
+    allow_null: true
+
+  - rule_id: ORACLE_006
+    name: scd_validity_check
+    description: "Valid_from must be before valid_to"
+    type: custom_sql
+    sql: "_VALID_FROM < _VALID_TO"
+    severity: CRITICAL
+    threshold: 0
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Governance Settings
+# ─────────────────────────────────────────────────────────────────────────────────
+governance:
+  classification: CONFIDENTIAL
+  residency_requirements:
+    - US
+    - EU
+  retention:
+    type: TIME_BASED
+    duration_days: 2555  # 7 years for financial records
+    archive_policy: COLD_STORAGE
+    legal_hold: false
+  
+  ai_eligibility:
+    allowed: PSEUDONYMIZED_ONLY
+    excluded_columns:
+      - EMAIL_ADDRESS
+      - TAX_ID
+      - CREDIT_LIMIT
+      - CREDIT_CLASSIFICATION
+    require_anonymization: true
+  
+  access_control:
+    default_role: DATA_ENGINEER
+    sensitive_role: FINANCE
+    pii_role: PII_VIEWER
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Lineage
+# ─────────────────────────────────────────────────────────────────────────────────
+lineage:
+  source_systems:
+    - system: ORACLE_ERP
+      table: HZ_CUST_ACCOUNTS
+      extraction_method: CDC
+      schedule: "0 2 * * *"
+  
+  downstream_dependencies:
+    - MDM_GOLDEN.MATCH_CANDIDATES
+    - MDM_GOLDEN.GOLDEN_CUSTOMER
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Consumers
+# ─────────────────────────────────────────────────────────────────────────────────
+consumers:
+  - team: MDM Platform
+    contact: mdm-platform@company.com
+    use_case: "Customer matching and golden record creation"
+    access_level: READ
+    sla_required: true
+  
+  - team: Finance Analytics
+    contact: finance-analytics@company.com
+    use_case: "AR aging and credit analysis"
+    access_level: READ
+    sla_required: true

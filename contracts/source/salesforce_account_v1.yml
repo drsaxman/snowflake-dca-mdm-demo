@@ -1,0 +1,185 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# SALESFORCE ACCOUNT DATA CONTRACT
+# ═══════════════════════════════════════════════════════════════════════════
+
+contract:
+  # ─────────────────────────────────────────────────────────────────────────
+  # IDENTITY & OWNERSHIP
+  # ─────────────────────────────────────────────────────────────────────────
+  id: salesforce_account_v1
+  version: 1.0.0
+  status: active
+  type: source
+  
+  producer:
+    system: SALESFORCE
+    team: CRM Operations
+    owner: crm-ops@company.com
+    slack_channel: "#crm-data-contracts"
+    
+  description: |
+    Salesforce Account records representing customer and prospect organizations.
+    This is a primary source for customer MDM with rich relationship data.
+    
+  # ─────────────────────────────────────────────────────────────────────────
+  # SCHEMA DEFINITION
+  # ─────────────────────────────────────────────────────────────────────────
+  schema:
+    database: RAW_${ENV}
+    schema: RAW_SALESFORCE
+    table: ACCOUNT_RAW
+    
+    columns:
+      - name: SF_ACCOUNT_ID
+        type: VARCHAR(18)
+        description: "Salesforce Account ID (18-character)"
+        constraints:
+          - not_null
+          - unique
+        tags:
+          DATA_CLASSIFICATION: INTERNAL
+          PII_TYPE: NONE
+          AI_ALLOWED: "TRUE"
+          
+      - name: ACCOUNT_NAME
+        type: VARCHAR(255)
+        description: "Company/Account name"
+        constraints:
+          - not_null
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: PSEUDONYMIZED_ONLY
+          
+      - name: BILLING_STREET
+        type: VARCHAR(255)
+        description: "Billing street address"
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: "FALSE"
+          RESIDENCY_REGION: ORIGIN
+          
+      - name: BILLING_CITY
+        type: VARCHAR(100)
+        description: "Billing city"
+        tags:
+          DATA_CLASSIFICATION: INTERNAL
+          PII_TYPE: LOW
+          AI_ALLOWED: "TRUE"
+          
+      - name: PHONE
+        type: VARCHAR(40)
+        description: "Main phone number"
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: LOW
+          AI_ALLOWED: "FALSE"
+          
+      - name: ANNUAL_REVENUE
+        type: NUMBER(18,2)
+        description: "Annual revenue in USD"
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: NONE
+          AI_ALLOWED: "TRUE"
+          
+  # ─────────────────────────────────────────────────────────────────────────
+  # MDM CONFIGURATION
+  # ─────────────────────────────────────────────────────────────────────────
+  mdm:
+    entity_type: CUSTOMER
+    is_source_of_record_for:
+      - ACCOUNT_NAME
+      - INDUSTRY
+      - ANNUAL_REVENUE
+      - NUMBER_OF_EMPLOYEES
+      - WEBSITE
+    
+    matching_keys:
+      - attribute: ACCOUNT_NAME
+        weight: 0.35
+        algorithm: JARO_WINKLER
+        is_blocking_key: true
+        
+      - attribute: PHONE
+        weight: 0.20
+        algorithm: NORMALIZED_EXACT
+        is_blocking_key: true
+        
+      - attribute: BILLING_POSTAL_CODE
+        weight: 0.10
+        algorithm: EXACT
+        is_blocking_key: true
+        
+  # ─────────────────────────────────────────────────────────────────────────
+  # SLA DEFINITIONS
+  # ─────────────────────────────────────────────────────────────────────────
+  sla:
+    freshness:
+      max_age_minutes: 60
+      measurement: "MAX(_LOADED_AT) vs CURRENT_TIMESTAMP()"
+      
+    completeness:
+      threshold_percent: 99.0
+      critical_columns:
+        - SF_ACCOUNT_ID
+        - ACCOUNT_NAME
+        
+    availability:
+      uptime_percent: 99.9
+      maintenance_window: "Sunday 02:00-04:00 UTC"
+      
+    volume:
+      expected_daily_records:
+        min: 100
+        max: 10000
+      alert_on_variance_percent: 50
+      
+  # ─────────────────────────────────────────────────────────────────────────
+  # QUALITY RULES
+  # ─────────────────────────────────────────────────────────────────────────
+  quality_rules:
+    - id: qr_001
+      name: valid_sf_id
+      type: column_check
+      column: SF_ACCOUNT_ID
+      sql: "LENGTH(SF_ACCOUNT_ID) = 18 AND SF_ACCOUNT_ID REGEXP '^[a-zA-Z0-9]+$'"
+      severity: error
+      
+    - id: qr_002
+      name: account_name_not_empty
+      type: column_check
+      column: ACCOUNT_NAME
+      sql: "LENGTH(TRIM(ACCOUNT_NAME)) > 0"
+      severity: error
+      
+    - id: qr_003
+      name: valid_phone_format
+      type: column_check
+      column: PHONE
+      sql: "PHONE IS NULL OR LENGTH(REGEXP_REPLACE(PHONE, '[^0-9]', '')) >= 10"
+      severity: warning
+      
+  # ─────────────────────────────────────────────────────────────────────────
+  # GOVERNANCE
+  # ─────────────────────────────────────────────────────────────────────────
+  governance:
+    classification: CONFIDENTIAL
+    residency_requirements:
+      - "PII fields must remain in origin region"
+    retention_days: 2555  # 7 years
+    ai_eligibility: PSEUDONYMIZED_ONLY
+    
+  # ─────────────────────────────────────────────────────────────────────────
+  # LINEAGE
+  # ─────────────────────────────────────────────────────────────────────────
+  lineage:
+    source_systems:
+      - name: Salesforce.com
+        connection: SALESFORCE_API
+        extraction: CDC
+        
+    downstream_dependencies:
+      - contract_id: mdm_golden_customer_v1
+        type: golden_record

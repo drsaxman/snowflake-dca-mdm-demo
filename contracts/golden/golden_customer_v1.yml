@@ -1,0 +1,618 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# DATA CONTRACT: Golden Customer Master Record
+# ═══════════════════════════════════════════════════════════════════════════════
+# Owner: MDM Platform Team | Classification: CONFIDENTIAL | AI: PSEUDONYMIZED_ONLY
+# ═══════════════════════════════════════════════════════════════════════════════
+
+contract:
+  id: golden_customer_v1
+  version: 1.0.0
+  status: ACTIVE
+  type: GOLDEN_RECORD
+  domain: MDM_CUSTOMER
+  created: 2024-01-20
+  last_updated: 2024-01-20
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Producer Information
+# ─────────────────────────────────────────────────────────────────────────────────
+producer:
+  team: MDM Platform
+  system: SNOWFLAKE_MDM
+  owner: mdm-platform@company.com
+  contact_slack: "#mdm-platform"
+  business_unit: Enterprise Data
+  cost_center: CC-1001
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Schema Definition
+# ─────────────────────────────────────────────────────────────────────────────────
+schema:
+  database: CURATED_DEV
+  schema: MDM_GOLDEN
+  table: GOLDEN_CUSTOMER
+  description: "Unified customer golden record from Salesforce and Oracle with SCD Type 6"
+  primary_key:
+    - GOLDEN_ID
+    - _VALID_FROM
+
+columns:
+  - name: GOLDEN_ID
+    type: VARCHAR(36)
+    description: "UUID for the golden customer record"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+      MDM_STATUS: GOLDEN
+
+  - name: COMPANY_NAME
+    type: VARCHAR(360)
+    description: "Unified company/customer name"
+    constraints:
+      not_null: true
+      min_length: 2
+    tests:
+      - not_empty
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: CUSTOMER
+
+  - name: PREV_COMPANY_NAME
+    type: VARCHAR(360)
+    description: "SCD Type 6 - Previous company name"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: BILLING_STREET
+    type: VARCHAR(255)
+    description: "Unified billing street address"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+      RESIDENCY_REGION: ORIGIN
+
+  - name: PREV_BILLING_STREET
+    type: VARCHAR(255)
+    description: "SCD Type 6 - Previous billing street"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: BILLING_CITY
+    type: VARCHAR(100)
+    description: "Unified billing city"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: BILLING_STATE
+    type: VARCHAR(80)
+    description: "Unified billing state/province"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: BILLING_POSTAL_CODE
+    type: VARCHAR(20)
+    description: "Unified billing postal code"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MINIMAL
+      AI_ALLOWED: true
+
+  - name: BILLING_COUNTRY
+    type: VARCHAR(80)
+    description: "Unified billing country"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      RESIDENCY_REGION: ORIGIN
+
+  - name: PHONE
+    type: VARCHAR(40)
+    description: "Primary phone number - best available"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: PREV_PHONE
+    type: VARCHAR(40)
+    description: "SCD Type 6 - Previous phone"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      PII_TYPE: MODERATE
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: EMAIL
+    type: VARCHAR(240)
+    description: "Primary email - best available"
+    constraints:
+      not_null: false
+    tests:
+      - email_format
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      PII_TYPE: HIGH
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: PREV_EMAIL
+    type: VARCHAR(240)
+    description: "SCD Type 6 - Previous email"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      PII_TYPE: HIGH
+      AI_ALLOWED: PSEUDONYMIZED_ONLY
+
+  - name: WEBSITE
+    type: VARCHAR(255)
+    description: "Company website URL"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: INDUSTRY
+    type: VARCHAR(255)
+    description: "Industry classification"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: EMPLOYEE_COUNT
+    type: NUMBER(10)
+    description: "Number of employees"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: ANNUAL_REVENUE
+    type: NUMBER(18,2)
+    description: "Annual revenue (best available)"
+    constraints:
+      not_null: false
+      min_value: 0
+    tags:
+      DATA_CLASSIFICATION: CONFIDENTIAL
+      AI_ALLOWED: true
+
+  - name: CUSTOMER_TYPE
+    type: VARCHAR(40)
+    description: "Customer classification type"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: CUSTOMER_TIER
+    type: VARCHAR(20)
+    description: "Derived customer tier (ENTERPRISE, MID_MARKET, SMB)"
+    constraints:
+      not_null: false
+      accepted_values:
+        - ENTERPRISE
+        - MID_MARKET
+        - SMB
+        - STARTUP
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+
+  - name: DUNS_NUMBER
+    type: VARCHAR(20)
+    description: "D&B DUNS number (if available)"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      AI_ALLOWED: true
+      MDM_DOMAIN: CUSTOMER
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Source Linkage Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: SALESFORCE_ACCOUNT_IDS
+    type: ARRAY
+    description: "Array of linked Salesforce Account IDs"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+
+  - name: ORACLE_CUSTOMER_IDS
+    type: ARRAY
+    description: "Array of linked Oracle Customer IDs"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+
+  - name: SOURCE_SYSTEMS
+    type: ARRAY
+    description: "List of source systems contributing to this golden record"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: SOURCE_RECORD_COUNT
+    type: NUMBER(5)
+    description: "Number of source records linked to this golden record"
+    constraints:
+      not_null: true
+      min_value: 1
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # MDM Status and Quality Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: MATCH_GROUP_ID
+    type: VARCHAR(36)
+    description: "Match group this golden record represents"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+      MDM_DOMAIN: CUSTOMER
+
+  - name: MATCH_CONFIDENCE
+    type: NUMBER(5,4)
+    description: "Overall match confidence score (0-1)"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 1
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: MATCH_METHOD
+    type: VARCHAR(50)
+    description: "Method used for matching (FUZZY, AI_CORTEX, MANUAL)"
+    constraints:
+      not_null: true
+      accepted_values:
+        - EXACT
+        - FUZZY_HIGH
+        - FUZZY_MEDIUM
+        - AI_CORTEX
+        - MANUAL
+        - SINGLETON
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: REVIEW_STATUS
+    type: VARCHAR(20)
+    description: "Review status for the golden record"
+    constraints:
+      not_null: true
+      accepted_values:
+        - AUTO_MERGED
+        - PENDING_REVIEW
+        - MANUALLY_APPROVED
+        - MANUALLY_REJECTED
+        - NEEDS_INVESTIGATION
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: REVIEWED_BY
+    type: VARCHAR(100)
+    description: "User who reviewed/approved the match"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: REVIEWED_AT
+    type: TIMESTAMP_NTZ
+    description: "Timestamp of review"
+    constraints:
+      not_null: false
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: DATA_QUALITY_SCORE
+    type: NUMBER(3)
+    description: "Data quality score 0-100"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 100
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: COMPLETENESS_SCORE
+    type: NUMBER(5,2)
+    description: "Percentage of filled fields"
+    constraints:
+      not_null: true
+      min_value: 0
+      max_value: 100
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # SCD Type 6 Columns
+  # ─────────────────────────────────────────────────────────────────────────────
+  - name: _VALID_FROM
+    type: TIMESTAMP_NTZ
+    description: "Record validity start (SCD Type 2)"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VALID_TO
+    type: TIMESTAMP_NTZ
+    description: "Record validity end (SCD Type 2)"
+    constraints:
+      not_null: true
+      default: "'9999-12-31 23:59:59'"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _IS_CURRENT
+    type: BOOLEAN
+    description: "Current record flag"
+    constraints:
+      not_null: true
+      default: "TRUE"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _VERSION
+    type: NUMBER(10)
+    description: "Record version number"
+    constraints:
+      not_null: true
+      default: "1"
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _CREATED_AT
+    type: TIMESTAMP_NTZ
+    description: "Golden record creation timestamp"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _UPDATED_AT
+    type: TIMESTAMP_NTZ
+    description: "Golden record last update timestamp"
+    constraints:
+      not_null: true
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+  - name: _CHANGE_TYPE
+    type: VARCHAR(20)
+    description: "Type of change (INSERT, UPDATE, MERGE)"
+    constraints:
+      not_null: true
+      accepted_values:
+        - INSERT
+        - UPDATE
+        - MERGE
+        - UNMERGE
+        - MANUAL_EDIT
+    tags:
+      DATA_CLASSIFICATION: INTERNAL
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# SLA (Service Level Agreement)
+# ─────────────────────────────────────────────────────────────────────────────────
+sla:
+  freshness:
+    max_age_hours: 4
+    expected_frequency: HOURLY
+    target_lag: "1 HOUR"
+    timezone: UTC
+  
+  completeness:
+    min_record_count: 8000  # Expect some deduplication from 12K
+    max_null_rate_critical: 0.00  # GOLDEN_ID, COMPANY_NAME
+    max_null_rate_important: 0.10 # EMAIL, PHONE
+  
+  availability:
+    uptime_percentage: 99.9
+    recovery_time_objective: 1h
+  
+  quality:
+    min_match_confidence: 0.60
+    min_data_quality_score: 50
+    max_pending_review: 500
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Data Quality Rules
+# ─────────────────────────────────────────────────────────────────────────────────
+quality_rules:
+  - rule_id: GOLD_001
+    name: valid_golden_id
+    description: "Golden ID must be a valid UUID"
+    column: GOLDEN_ID
+    type: regex
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GOLD_002
+    name: company_name_not_empty
+    description: "Company name must not be empty"
+    column: COMPANY_NAME
+    type: not_empty
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GOLD_003
+    name: at_least_one_source
+    description: "Golden record must link to at least one source"
+    column: SOURCE_RECORD_COUNT
+    type: range
+    min_value: 1
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GOLD_004
+    name: valid_match_confidence
+    description: "Match confidence must be between 0 and 1"
+    column: MATCH_CONFIDENCE
+    type: range
+    min_value: 0
+    max_value: 1
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GOLD_005
+    name: valid_quality_score
+    description: "Quality score must be between 0 and 100"
+    column: DATA_QUALITY_SCORE
+    type: range
+    min_value: 0
+    max_value: 100
+    severity: ERROR
+    threshold: 0
+
+  - rule_id: GOLD_006
+    name: scd_validity_check
+    description: "Valid_from must be before valid_to"
+    type: custom_sql
+    sql: "_VALID_FROM < _VALID_TO"
+    severity: CRITICAL
+    threshold: 0
+
+  - rule_id: GOLD_007
+    name: unique_golden_current
+    description: "Only one current record per golden ID"
+    type: custom_sql
+    sql: |
+      SELECT COUNT(*) = 0 FROM (
+        SELECT GOLDEN_ID, COUNT(*) as cnt 
+        FROM GOLDEN_CUSTOMER 
+        WHERE _IS_CURRENT = TRUE 
+        GROUP BY GOLDEN_ID 
+        HAVING cnt > 1
+      )
+    severity: CRITICAL
+    threshold: 0
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Governance Settings
+# ─────────────────────────────────────────────────────────────────────────────────
+governance:
+  classification: CONFIDENTIAL
+  residency_requirements:
+    - US
+    - EU
+  retention:
+    type: TIME_BASED
+    duration_days: 2555  # 7 years
+    archive_policy: COLD_STORAGE
+    legal_hold: false
+  
+  ai_eligibility:
+    allowed: PSEUDONYMIZED_ONLY
+    excluded_columns:
+      - EMAIL
+      - PREV_EMAIL
+      - PHONE
+      - PREV_PHONE
+      - BILLING_STREET
+      - PREV_BILLING_STREET
+      - ANNUAL_REVENUE
+    require_anonymization: true
+  
+  access_control:
+    default_role: MDM_STEWARD
+    consumer_roles:
+      - SALES_OPS
+      - FINANCE
+      - MARKETING
+    sensitive_role: PII_VIEWER
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Lineage
+# ─────────────────────────────────────────────────────────────────────────────────
+lineage:
+  source_systems:
+    - contract_id: salesforce_account_v1
+      relationship: MANY_TO_ONE
+    - contract_id: oracle_customer_v1
+      relationship: MANY_TO_ONE
+  
+  upstream_dependencies:
+    - MDM_MATCHING.MATCH_CANDIDATES
+    - MDM_MATCHING.MATCH_GROUPS
+  
+  downstream_dependencies:
+    - SEM_DEV.SEM_MDM.CUSTOMER_360
+    - SEM_DEV.SEM_MDM.CUSTOMER_SALES_OPS
+    - SEM_DEV.SEM_MDM.CUSTOMER_FINANCE
+    - SEM_DEV.SEM_MDM.CUSTOMER_MARKETING
+
+# ─────────────────────────────────────────────────────────────────────────────────
+# Consumers
+# ─────────────────────────────────────────────────────────────────────────────────
+consumers:
+  - team: Sales Operations
+    contact: sales-ops@company.com
+    use_case: "Customer 360 view, account management"
+    access_level: READ
+    semantic_view: CUSTOMER_360
+    sla_required: true
+  
+  - team: Finance
+    contact: finance@company.com
+    use_case: "AR reconciliation, credit management"
+    access_level: READ
+    semantic_view: CUSTOMER_FINANCE
+    sla_required: true
+  
+  - team: Marketing
+    contact: marketing@company.com
+    use_case: "Campaign targeting, segmentation"
+    access_level: READ
+    semantic_view: CUSTOMER_MARKETING
+    sla_required: true
+  
+  - team: AI/ML Platform
+    contact: ml-platform@company.com
+    use_case: "Churn prediction, customer scoring"
+    access_level: READ
+    require_pseudonymization: true
+    sla_required: false

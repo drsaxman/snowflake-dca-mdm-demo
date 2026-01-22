@@ -1,0 +1,303 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# MDM GOLDEN CUSTOMER DATA CONTRACT
+# ═══════════════════════════════════════════════════════════════════════════
+
+contract:
+  # ─────────────────────────────────────────────────────────────────────────
+  # IDENTITY & OWNERSHIP
+  # ─────────────────────────────────────────────────────────────────────────
+  id: mdm_golden_customer_v1
+  version: 1.0.0
+  status: active
+  type: golden_record
+  
+  producer:
+    system: MDM
+    team: Master Data Management
+    owner: mdm-team@company.com
+    slack_channel: "#mdm-golden-records"
+    
+  description: |
+    Master Customer Golden Record - the single source of truth for customer data.
+    Combines Salesforce and Oracle records with survivorship rules applied.
+    Implements SCD Type 6 for comprehensive history tracking.
+    
+  # ─────────────────────────────────────────────────────────────────────────
+  # SCHEMA DEFINITION
+  # ─────────────────────────────────────────────────────────────────────────
+  schema:
+    database: CURATED_${ENV}
+    schema: MDM_GOLDEN
+    table: GOLDEN_CUSTOMER
+    
+    columns:
+      - name: GOLDEN_ID
+        type: VARCHAR(36)
+        description: "Master customer identifier (UUID)"
+        constraints:
+          - not_null
+          - unique
+        tags:
+          DATA_CLASSIFICATION: INTERNAL
+          PII_TYPE: NONE
+          AI_ALLOWED: "TRUE"
+          RECORD_TYPE: GOLDEN
+          
+      - name: COMPANY_NAME
+        type: VARCHAR(360)
+        description: "Master company name (survivorship applied)"
+        constraints:
+          - not_null
+        survivorship:
+          rule: MOST_RECENT
+          priority: [SALESFORCE, ORACLE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: PSEUDONYMIZED_ONLY
+          
+      - name: LEGAL_NAME
+        type: VARCHAR(360)
+        description: "Legal entity name (from Oracle)"
+        survivorship:
+          rule: SOURCE_PRIORITY
+          priority: [ORACLE, SALESFORCE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: PSEUDONYMIZED_ONLY
+          
+      - name: BILLING_STREET
+        type: VARCHAR(255)
+        description: "Master billing street address"
+        survivorship:
+          rule: SOURCE_PRIORITY
+          priority: [ORACLE, SALESFORCE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: "FALSE"
+          RESIDENCY_REGION: ORIGIN
+          
+      - name: PHONE
+        type: VARCHAR(40)
+        description: "Master phone number"
+        survivorship:
+          rule: MOST_COMPLETE
+          priority: [SALESFORCE, ORACLE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: "FALSE"
+          
+      - name: EMAIL
+        type: VARCHAR(240)
+        description: "Master email address"
+        survivorship:
+          rule: MOST_RECENT
+          priority: [SALESFORCE, ORACLE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: HIGH
+          AI_ALLOWED: "FALSE"
+          
+      - name: CREDIT_LIMIT
+        type: NUMBER(18,2)
+        description: "Credit limit (from Oracle)"
+        survivorship:
+          rule: SOURCE_PRIORITY
+          priority: [ORACLE]
+        tags:
+          DATA_CLASSIFICATION: CONFIDENTIAL
+          PII_TYPE: MODERATE
+          AI_ALLOWED: AGGREGATED_ONLY
+          
+      # SCD Type 6 Columns
+      - name: PREV_COMPANY_NAME
+        type: VARCHAR(360)
+        description: "Previous company name (Type 3)"
+        system_managed: true
+        
+      - name: PREV_BILLING_STREET
+        type: VARCHAR(255)
+        description: "Previous billing address (Type 3)"
+        system_managed: true
+        
+      - name: _VALID_FROM
+        type: TIMESTAMP_NTZ
+        description: "Version start timestamp (Type 2)"
+        constraints:
+          - not_null
+        system_managed: true
+        
+      - name: _VALID_TO
+        type: TIMESTAMP_NTZ
+        description: "Version end timestamp (Type 2)"
+        constraints:
+          - not_null
+        system_managed: true
+        
+      - name: _IS_CURRENT
+        type: BOOLEAN
+        description: "Current version flag"
+        system_managed: true
+        
+  # ─────────────────────────────────────────────────────────────────────────
+  # MDM RULES
+  # ─────────────────────────────────────────────────────────────────────────
+  mdm_rules:
+    match_confidence_threshold: 0.85
+    auto_merge_threshold: 0.95
+    ai_review_threshold: 0.70
+    
+    survivorship:
+      - attribute: COMPANY_NAME
+        priority: [SALESFORCE, ORACLE]
+        rule: MOST_RECENT
+        
+      - attribute: LEGAL_NAME
+        priority: [ORACLE, SALESFORCE]
+        rule: SOURCE_PRIORITY
+        
+      - attribute: BILLING_STREET
+        priority: [ORACLE, SALESFORCE]
+        rule: SOURCE_PRIORITY
+        
+      - attribute: BILLING_CITY
+        priority: [ORACLE, SALESFORCE]
+        rule: SOURCE_PRIORITY
+        
+      - attribute: PHONE
+        priority: [SALESFORCE, ORACLE]
+        rule: MOST_COMPLETE
+        
+      - attribute: EMAIL
+        priority: [SALESFORCE, ORACLE]
+        rule: MOST_RECENT
+        
+      - attribute: INDUSTRY
+        priority: [SALESFORCE, ORACLE]
+        rule: SOURCE_PRIORITY
+        
+      - attribute: CREDIT_LIMIT
+        priority: [ORACLE]
+        rule: SOURCE_PRIORITY
+        
+      - attribute: CREDIT_RATING
+        priority: [ORACLE]
+        rule: SOURCE_PRIORITY
+        
+    scd_type: 6  # Hybrid: Current + History + Previous
+    
+  # ─────────────────────────────────────────────────────────────────────────
+  # SLA DEFINITIONS
+  # ─────────────────────────────────────────────────────────────────────────
+  sla:
+    freshness:
+      max_age_minutes: 120
+      measurement: "MAX(_UPDATED_AT) vs CURRENT_TIMESTAMP()"
+      
+    completeness:
+      threshold_percent: 95.0
+      critical_columns:
+        - GOLDEN_ID
+        - COMPANY_NAME
+        
+    quality:
+      min_completeness_score: 0.7
+      max_low_quality_percent: 20.0
+      
+    matching:
+      min_match_rate_percent: 80.0
+      max_pending_reviews: 500
+      
+  # ─────────────────────────────────────────────────────────────────────────
+  # QUALITY RULES
+  # ─────────────────────────────────────────────────────────────────────────
+  quality_rules:
+    - id: qr_001
+      name: valid_golden_id
+      type: column_check
+      column: GOLDEN_ID
+      sql: "LENGTH(GOLDEN_ID) = 36"
+      severity: error
+      
+    - id: qr_002
+      name: company_name_not_empty
+      type: column_check
+      column: COMPANY_NAME
+      sql: "LENGTH(TRIM(COMPANY_NAME)) > 0"
+      severity: error
+      
+    - id: qr_003
+      name: no_orphan_xrefs
+      type: table_check
+      sql: |
+        NOT EXISTS (
+          SELECT 1 FROM CURATED_DEV.MDM_GOLDEN.CUSTOMER_XREF cx
+          WHERE cx.IS_ACTIVE = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM CURATED_DEV.MDM_GOLDEN.GOLDEN_CUSTOMER gc
+            WHERE gc.GOLDEN_ID = cx.GOLDEN_ID AND gc._IS_CURRENT = TRUE
+          )
+        )
+      severity: error
+      
+    - id: qr_004
+      name: completeness_score_valid
+      type: column_check
+      column: COMPLETENESS_SCORE
+      sql: "COMPLETENESS_SCORE BETWEEN 0 AND 1"
+      severity: warning
+      
+  # ─────────────────────────────────────────────────────────────────────────
+  # GOVERNANCE
+  # ─────────────────────────────────────────────────────────────────────────
+  governance:
+    classification: CONFIDENTIAL
+    residency_requirements:
+      - "PII fields must remain in origin region"
+      - "Golden records are derived, not sourced"
+    retention_days: 2555  # 7 years
+    ai_eligibility: PSEUDONYMIZED_ONLY
+    
+  # ─────────────────────────────────────────────────────────────────────────
+  # LINEAGE
+  # ─────────────────────────────────────────────────────────────────────────
+  lineage:
+    source_systems:
+      - contract_id: salesforce_account_v1
+        layer: RAW
+      - contract_id: oracle_customer_v1
+        layer: RAW
+        
+    transformations:
+      - MDM_MATCHING.CUSTOMER_BLOCKING_KEYS
+      - MDM_MATCHING.CUSTOMER_MATCH_SCORES
+      - MDM_MATCHING.CUSTOMER_MATCH_DECISIONS
+      - MDM_MATCHING.CUSTOMER_MATCH_GROUPS
+      
+    downstream_dependencies:
+      - contract_id: sem_customer_360_v1
+        type: semantic
+      - contract_id: sem_master_revenue_v1
+        type: semantic
+        
+  # ─────────────────────────────────────────────────────────────────────────
+  # CONSUMERS
+  # ─────────────────────────────────────────────────────────────────────────
+  consumers:
+    - team: Sales Operations
+      contact: sales-ops@company.com
+      use_case: Customer 360, duplicate management
+      access_level: read_masked
+      
+    - team: Finance
+      contact: finance@company.com
+      use_case: Revenue by master customer, credit management
+      access_level: read_masked
+      
+    - team: Marketing
+      contact: marketing@company.com
+      use_case: Customer segmentation, campaign targeting
+      access_level: read_masked

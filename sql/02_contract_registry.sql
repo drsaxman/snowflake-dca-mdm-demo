@@ -1,0 +1,542 @@
+-- ============================================================================
+-- CONTRACT REGISTRY - MDM Demo
+-- ============================================================================
+-- This script creates the contract registry tables and procedures for 
+-- managing data contracts in the MDM demo.
+-- 
+-- RUN AS: DATA_ADMIN
+-- ============================================================================
+
+USE ROLE DATA_ADMIN;
+USE DATABASE GOVERNANCE;
+USE WAREHOUSE MDM_TRANSFORM_WH;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT REGISTRY SCHEMA
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE SCHEMA IF NOT EXISTS GOVERNANCE.CONTRACT_REGISTRY
+    COMMENT = 'Contract registry for MDM data contracts';
+
+USE SCHEMA GOVERNANCE.CONTRACT_REGISTRY;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACTS TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACTS (
+    CONTRACT_ID         VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION    VARCHAR(20)    NOT NULL,
+    CONTRACT_TYPE       VARCHAR(50)    NOT NULL,  -- SOURCE_INBOUND, GOLDEN_RECORD, SEMANTIC
+    CONTRACT_STATUS     VARCHAR(20)    NOT NULL DEFAULT 'ACTIVE',  -- DRAFT, ACTIVE, DEPRECATED, RETIRED
+    DOMAIN              VARCHAR(50),              -- MDM_CUSTOMER, MDM_PRODUCT
+    
+    -- Schema Information
+    TARGET_DATABASE     VARCHAR(100),
+    TARGET_SCHEMA       VARCHAR(100),
+    TARGET_TABLE        VARCHAR(100),
+    
+    -- Producer Information
+    PRODUCER_TEAM       VARCHAR(100),
+    PRODUCER_SYSTEM     VARCHAR(100),
+    PRODUCER_OWNER      VARCHAR(255),
+    
+    -- Contract Definition (YAML as JSON)
+    CONTRACT_DEFINITION VARIANT,
+    
+    -- Timestamps
+    CREATED_AT          TIMESTAMP_NTZ  DEFAULT CURRENT_TIMESTAMP(),
+    UPDATED_AT          TIMESTAMP_NTZ  DEFAULT CURRENT_TIMESTAMP(),
+    CREATED_BY          VARCHAR(100),
+    UPDATED_BY          VARCHAR(100),
+    
+    -- Versioning
+    IS_CURRENT          BOOLEAN        DEFAULT TRUE,
+    
+    PRIMARY KEY (CONTRACT_ID, CONTRACT_VERSION)
+)
+COMMENT = 'Central registry for all MDM data contracts';
+
+-- Add tags
+ALTER TABLE CONTRACTS SET TAG 
+    GOVERNANCE.TAGS.DATA_CLASSIFICATION = 'INTERNAL';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT COLUMNS TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_COLUMNS (
+    CONTRACT_ID         VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION    VARCHAR(20)    NOT NULL,
+    COLUMN_NAME         VARCHAR(100)   NOT NULL,
+    COLUMN_TYPE         VARCHAR(100)   NOT NULL,
+    COLUMN_DESCRIPTION  VARCHAR(1000),
+    
+    -- Constraints
+    IS_NULLABLE         BOOLEAN        DEFAULT TRUE,
+    IS_UNIQUE           BOOLEAN        DEFAULT FALSE,
+    IS_PRIMARY_KEY      BOOLEAN        DEFAULT FALSE,
+    DEFAULT_VALUE       VARCHAR(500),
+    
+    -- Tags
+    DATA_CLASSIFICATION VARCHAR(50),
+    PII_TYPE            VARCHAR(50),
+    AI_ALLOWED          VARCHAR(50),
+    MDM_DOMAIN          VARCHAR(50),
+    
+    -- Validation
+    REGEX_PATTERN       VARCHAR(1000),
+    MIN_VALUE           NUMBER(38,10),
+    MAX_VALUE           NUMBER(38,10),
+    ACCEPTED_VALUES     ARRAY,
+    
+    COLUMN_ORDER        NUMBER(5),
+    
+    PRIMARY KEY (CONTRACT_ID, CONTRACT_VERSION, COLUMN_NAME),
+    FOREIGN KEY (CONTRACT_ID, CONTRACT_VERSION) REFERENCES CONTRACTS(CONTRACT_ID, CONTRACT_VERSION)
+)
+COMMENT = 'Column definitions for data contracts';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT QUALITY RULES TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_QUALITY_RULES (
+    CONTRACT_ID         VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION    VARCHAR(20)    NOT NULL,
+    RULE_ID             VARCHAR(50)    NOT NULL,
+    RULE_NAME           VARCHAR(100)   NOT NULL,
+    RULE_TYPE           VARCHAR(50)    NOT NULL,  -- not_null, unique, regex, range, accepted_values, custom_sql
+    
+    -- Rule Definition
+    COLUMN_NAME         VARCHAR(100),
+    COLUMNS             ARRAY,
+    RULE_SQL            VARCHAR(4000),
+    REGEX_PATTERN       VARCHAR(1000),
+    MIN_VALUE           NUMBER(38,10),
+    MAX_VALUE           NUMBER(38,10),
+    ACCEPTED_VALUES     ARRAY,
+    
+    -- Thresholds
+    SEVERITY            VARCHAR(20)    NOT NULL DEFAULT 'WARNING',  -- INFO, WARNING, ERROR, CRITICAL
+    THRESHOLD           NUMBER(10)     DEFAULT 0,
+    ALLOW_NULL          BOOLEAN        DEFAULT FALSE,
+    
+    IS_ACTIVE           BOOLEAN        DEFAULT TRUE,
+    
+    PRIMARY KEY (CONTRACT_ID, CONTRACT_VERSION, RULE_ID),
+    FOREIGN KEY (CONTRACT_ID, CONTRACT_VERSION) REFERENCES CONTRACTS(CONTRACT_ID, CONTRACT_VERSION)
+)
+COMMENT = 'Data quality rules for contracts';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT SLA TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_SLA (
+    CONTRACT_ID             VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION        VARCHAR(20)    NOT NULL,
+    
+    -- Freshness SLA
+    MAX_AGE_HOURS           NUMBER(10),
+    EXPECTED_FREQUENCY      VARCHAR(20),  -- HOURLY, DAILY, WEEKLY
+    LOAD_WINDOW_START       VARCHAR(10),
+    LOAD_WINDOW_END         VARCHAR(10),
+    TIMEZONE                VARCHAR(50)    DEFAULT 'UTC',
+    
+    -- Completeness SLA
+    MIN_RECORD_COUNT        NUMBER(18),
+    MAX_NULL_RATE_CRITICAL  NUMBER(5,4),
+    MAX_NULL_RATE_IMPORTANT NUMBER(5,4),
+    
+    -- Availability SLA
+    UPTIME_PERCENTAGE       NUMBER(5,2),
+    RECOVERY_TIME_OBJECTIVE VARCHAR(10),
+    
+    -- Volume SLA
+    EXPECTED_DAILY_RECORDS  NUMBER(18),
+    VOLUME_VARIANCE_PCT     NUMBER(5,2),
+    ALERT_ON_ZERO_RECORDS   BOOLEAN        DEFAULT TRUE,
+    
+    PRIMARY KEY (CONTRACT_ID, CONTRACT_VERSION),
+    FOREIGN KEY (CONTRACT_ID, CONTRACT_VERSION) REFERENCES CONTRACTS(CONTRACT_ID, CONTRACT_VERSION)
+)
+COMMENT = 'SLA definitions for contracts';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT CONSUMERS TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_CONSUMERS (
+    CONTRACT_ID         VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION    VARCHAR(20)    NOT NULL,
+    CONSUMER_ID         VARCHAR(36)    NOT NULL DEFAULT UUID_STRING(),
+    
+    -- Consumer Information
+    CONSUMER_TEAM       VARCHAR(100)   NOT NULL,
+    CONSUMER_CONTACT    VARCHAR(255),
+    USE_CASE            VARCHAR(1000),
+    ACCESS_LEVEL        VARCHAR(20)    DEFAULT 'READ',  -- READ, WRITE
+    SEMANTIC_VIEW       VARCHAR(200),
+    
+    -- Requirements
+    SLA_REQUIRED        BOOLEAN        DEFAULT TRUE,
+    REQUIRE_PSEUDONYMIZATION BOOLEAN   DEFAULT FALSE,
+    
+    -- Registration
+    REGISTERED_AT       TIMESTAMP_NTZ  DEFAULT CURRENT_TIMESTAMP(),
+    REGISTERED_BY       VARCHAR(100),
+    IS_ACTIVE           BOOLEAN        DEFAULT TRUE,
+    
+    PRIMARY KEY (CONTRACT_ID, CONTRACT_VERSION, CONSUMER_ID),
+    FOREIGN KEY (CONTRACT_ID, CONTRACT_VERSION) REFERENCES CONTRACTS(CONTRACT_ID, CONTRACT_VERSION)
+)
+COMMENT = 'Consumer registrations for data contracts';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT VALIDATION RUNS TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_VALIDATION_RUNS (
+    RUN_ID              VARCHAR(36)    NOT NULL DEFAULT UUID_STRING(),
+    CONTRACT_ID         VARCHAR(100)   NOT NULL,
+    CONTRACT_VERSION    VARCHAR(20)    NOT NULL,
+    
+    -- Run Information
+    RUN_TIMESTAMP       TIMESTAMP_NTZ  DEFAULT CURRENT_TIMESTAMP(),
+    RUN_STATUS          VARCHAR(20)    NOT NULL,  -- RUNNING, PASSED, FAILED, WARNING
+    RUN_DURATION_MS     NUMBER(18),
+    
+    -- Results Summary
+    TOTAL_RULES         NUMBER(10),
+    PASSED_RULES        NUMBER(10),
+    FAILED_RULES        NUMBER(10),
+    WARNING_RULES       NUMBER(10),
+    DATA_QUALITY_SCORE  NUMBER(5,2),
+    
+    -- Record Counts
+    TOTAL_RECORDS       NUMBER(18),
+    VALID_RECORDS       NUMBER(18),
+    INVALID_RECORDS     NUMBER(18),
+    
+    -- SLA Check
+    FRESHNESS_MET       BOOLEAN,
+    COMPLETENESS_MET    BOOLEAN,
+    
+    RUN_BY              VARCHAR(100),
+    
+    PRIMARY KEY (RUN_ID)
+)
+COMMENT = 'Contract validation run history';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- CONTRACT VALIDATION DETAILS TABLE
+-- ═══════════════════════════════════════════════════════════════════════════
+
+CREATE OR REPLACE TABLE CONTRACT_VALIDATION_DETAILS (
+    RUN_ID              VARCHAR(36)    NOT NULL,
+    RULE_ID             VARCHAR(50)    NOT NULL,
+    
+    -- Rule Information
+    RULE_NAME           VARCHAR(100),
+    COLUMN_NAME         VARCHAR(100),
+    
+    -- Results
+    PASSED              BOOLEAN        NOT NULL,
+    SEVERITY            VARCHAR(20),
+    
+    -- Metrics
+    TOTAL_CHECKED       NUMBER(18),
+    FAILED_COUNT        NUMBER(18),
+    THRESHOLD           NUMBER(10),
+    
+    -- Message
+    MESSAGE             VARCHAR(2000),
+    
+    PRIMARY KEY (RUN_ID, RULE_ID),
+    FOREIGN KEY (RUN_ID) REFERENCES CONTRACT_VALIDATION_RUNS(RUN_ID)
+)
+COMMENT = 'Detailed validation results per rule';
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- STORED PROCEDURES
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Register a new contract
+CREATE OR REPLACE PROCEDURE REGISTER_CONTRACT(
+    P_CONTRACT_ID VARCHAR,
+    P_CONTRACT_VERSION VARCHAR,
+    P_CONTRACT_TYPE VARCHAR,
+    P_DOMAIN VARCHAR,
+    P_TARGET_DATABASE VARCHAR,
+    P_TARGET_SCHEMA VARCHAR,
+    P_TARGET_TABLE VARCHAR,
+    P_PRODUCER_TEAM VARCHAR,
+    P_PRODUCER_SYSTEM VARCHAR,
+    P_PRODUCER_OWNER VARCHAR,
+    P_CONTRACT_DEFINITION VARIANT
+)
+RETURNS VARCHAR
+LANGUAGE SQL
+AS
+$$
+BEGIN
+    -- Mark previous versions as not current
+    UPDATE GOVERNANCE.CONTRACT_REGISTRY.CONTRACTS
+    SET IS_CURRENT = FALSE, UPDATED_AT = CURRENT_TIMESTAMP()
+    WHERE CONTRACT_ID = P_CONTRACT_ID AND IS_CURRENT = TRUE;
+    
+    -- Insert new contract
+    INSERT INTO GOVERNANCE.CONTRACT_REGISTRY.CONTRACTS (
+        CONTRACT_ID, CONTRACT_VERSION, CONTRACT_TYPE, DOMAIN,
+        TARGET_DATABASE, TARGET_SCHEMA, TARGET_TABLE,
+        PRODUCER_TEAM, PRODUCER_SYSTEM, PRODUCER_OWNER,
+        CONTRACT_DEFINITION, CREATED_BY, UPDATED_BY
+    )
+    VALUES (
+        P_CONTRACT_ID, P_CONTRACT_VERSION, P_CONTRACT_TYPE, P_DOMAIN,
+        P_TARGET_DATABASE, P_TARGET_SCHEMA, P_TARGET_TABLE,
+        P_PRODUCER_TEAM, P_PRODUCER_SYSTEM, P_PRODUCER_OWNER,
+        P_CONTRACT_DEFINITION, CURRENT_USER(), CURRENT_USER()
+    );
+    
+    RETURN 'Contract registered: ' || P_CONTRACT_ID || ' v' || P_CONTRACT_VERSION;
+END;
+$$;
+
+-- Get current contract version
+CREATE OR REPLACE PROCEDURE GET_CURRENT_CONTRACT(P_CONTRACT_ID VARCHAR)
+RETURNS TABLE (
+    CONTRACT_ID VARCHAR,
+    CONTRACT_VERSION VARCHAR,
+    CONTRACT_TYPE VARCHAR,
+    CONTRACT_STATUS VARCHAR,
+    CONTRACT_DEFINITION VARIANT
+)
+LANGUAGE SQL
+AS
+$$
+DECLARE
+    res RESULTSET;
+BEGIN
+    res := (SELECT CONTRACT_ID, CONTRACT_VERSION, CONTRACT_TYPE, 
+                   CONTRACT_STATUS, CONTRACT_DEFINITION
+            FROM GOVERNANCE.CONTRACT_REGISTRY.CONTRACTS
+            WHERE CONTRACT_ID = P_CONTRACT_ID AND IS_CURRENT = TRUE);
+    RETURN TABLE(res);
+END;
+$$;
+
+-- Record validation run
+CREATE OR REPLACE PROCEDURE RECORD_VALIDATION_RUN(
+    P_CONTRACT_ID VARCHAR,
+    P_CONTRACT_VERSION VARCHAR,
+    P_RUN_STATUS VARCHAR,
+    P_RUN_DURATION_MS NUMBER,
+    P_TOTAL_RULES NUMBER,
+    P_PASSED_RULES NUMBER,
+    P_FAILED_RULES NUMBER,
+    P_WARNING_RULES NUMBER,
+    P_DATA_QUALITY_SCORE NUMBER,
+    P_TOTAL_RECORDS NUMBER,
+    P_FRESHNESS_MET BOOLEAN,
+    P_COMPLETENESS_MET BOOLEAN
+)
+RETURNS VARCHAR
+LANGUAGE SQL
+AS
+$$
+DECLARE
+    V_RUN_ID VARCHAR;
+BEGIN
+    V_RUN_ID := UUID_STRING();
+    
+    INSERT INTO GOVERNANCE.CONTRACT_REGISTRY.CONTRACT_VALIDATION_RUNS (
+        RUN_ID, CONTRACT_ID, CONTRACT_VERSION, RUN_STATUS, RUN_DURATION_MS,
+        TOTAL_RULES, PASSED_RULES, FAILED_RULES, WARNING_RULES,
+        DATA_QUALITY_SCORE, TOTAL_RECORDS, VALID_RECORDS, INVALID_RECORDS,
+        FRESHNESS_MET, COMPLETENESS_MET, RUN_BY
+    )
+    VALUES (
+        V_RUN_ID, P_CONTRACT_ID, P_CONTRACT_VERSION, P_RUN_STATUS, P_RUN_DURATION_MS,
+        P_TOTAL_RULES, P_PASSED_RULES, P_FAILED_RULES, P_WARNING_RULES,
+        P_DATA_QUALITY_SCORE, P_TOTAL_RECORDS, 
+        P_TOTAL_RECORDS - (P_TOTAL_RECORDS * (1 - P_DATA_QUALITY_SCORE/100)),
+        P_TOTAL_RECORDS * (1 - P_DATA_QUALITY_SCORE/100),
+        P_FRESHNESS_MET, P_COMPLETENESS_MET, CURRENT_USER()
+    );
+    
+    RETURN V_RUN_ID;
+END;
+$$;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- VIEWS
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Current contracts view
+CREATE OR REPLACE VIEW VW_CURRENT_CONTRACTS AS
+SELECT 
+    c.CONTRACT_ID,
+    c.CONTRACT_VERSION,
+    c.CONTRACT_TYPE,
+    c.CONTRACT_STATUS,
+    c.DOMAIN,
+    c.TARGET_DATABASE || '.' || c.TARGET_SCHEMA || '.' || c.TARGET_TABLE AS FULLY_QUALIFIED_TABLE,
+    c.PRODUCER_TEAM,
+    c.PRODUCER_SYSTEM,
+    c.PRODUCER_OWNER,
+    c.CREATED_AT,
+    c.UPDATED_AT,
+    (SELECT COUNT(*) FROM CONTRACT_COLUMNS cc 
+     WHERE cc.CONTRACT_ID = c.CONTRACT_ID AND cc.CONTRACT_VERSION = c.CONTRACT_VERSION) AS COLUMN_COUNT,
+    (SELECT COUNT(*) FROM CONTRACT_QUALITY_RULES qr 
+     WHERE qr.CONTRACT_ID = c.CONTRACT_ID AND qr.CONTRACT_VERSION = c.CONTRACT_VERSION AND qr.IS_ACTIVE = TRUE) AS ACTIVE_RULES,
+    (SELECT COUNT(*) FROM CONTRACT_CONSUMERS con 
+     WHERE con.CONTRACT_ID = c.CONTRACT_ID AND con.CONTRACT_VERSION = c.CONTRACT_VERSION AND con.IS_ACTIVE = TRUE) AS ACTIVE_CONSUMERS
+FROM CONTRACTS c
+WHERE c.IS_CURRENT = TRUE;
+
+-- Latest validation status
+CREATE OR REPLACE VIEW VW_CONTRACT_HEALTH AS
+SELECT 
+    c.CONTRACT_ID,
+    c.CONTRACT_VERSION,
+    c.CONTRACT_TYPE,
+    c.DOMAIN,
+    c.TARGET_DATABASE || '.' || c.TARGET_SCHEMA || '.' || c.TARGET_TABLE AS TABLE_NAME,
+    vr.RUN_TIMESTAMP AS LAST_VALIDATION,
+    vr.RUN_STATUS AS LAST_STATUS,
+    vr.DATA_QUALITY_SCORE,
+    vr.PASSED_RULES,
+    vr.FAILED_RULES,
+    vr.WARNING_RULES,
+    vr.FRESHNESS_MET,
+    vr.COMPLETENESS_MET,
+    DATEDIFF('hour', vr.RUN_TIMESTAMP, CURRENT_TIMESTAMP()) AS HOURS_SINCE_VALIDATION
+FROM CONTRACTS c
+LEFT JOIN (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY CONTRACT_ID, CONTRACT_VERSION ORDER BY RUN_TIMESTAMP DESC) AS RN
+    FROM CONTRACT_VALIDATION_RUNS
+) vr ON c.CONTRACT_ID = vr.CONTRACT_ID 
+     AND c.CONTRACT_VERSION = vr.CONTRACT_VERSION 
+     AND vr.RN = 1
+WHERE c.IS_CURRENT = TRUE;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- GRANTS
+-- ═══════════════════════════════════════════════════════════════════════════
+
+GRANT USAGE ON SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_ENGINEER;
+GRANT USAGE ON SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_STEWARD;
+GRANT USAGE ON SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE MDM_STEWARD;
+
+GRANT SELECT ON ALL TABLES IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_ENGINEER;
+GRANT SELECT ON ALL TABLES IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_STEWARD;
+GRANT SELECT ON ALL TABLES IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE MDM_STEWARD;
+
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_ENGINEER;
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE DATA_STEWARD;
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE MDM_STEWARD;
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE SALES_OPS;
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE FINANCE;
+GRANT SELECT ON ALL VIEWS IN SCHEMA GOVERNANCE.CONTRACT_REGISTRY TO ROLE MARKETING;
+
+GRANT INSERT, UPDATE ON TABLE CONTRACTS TO ROLE MDM_STEWARD;
+GRANT INSERT, UPDATE ON TABLE CONTRACT_COLUMNS TO ROLE MDM_STEWARD;
+GRANT INSERT, UPDATE ON TABLE CONTRACT_QUALITY_RULES TO ROLE MDM_STEWARD;
+GRANT INSERT, UPDATE ON TABLE CONTRACT_SLA TO ROLE MDM_STEWARD;
+GRANT INSERT, UPDATE ON TABLE CONTRACT_CONSUMERS TO ROLE MDM_STEWARD;
+GRANT INSERT ON TABLE CONTRACT_VALIDATION_RUNS TO ROLE DATA_ENGINEER;
+GRANT INSERT ON TABLE CONTRACT_VALIDATION_DETAILS TO ROLE DATA_ENGINEER;
+
+-- Grant execute on procedures
+GRANT USAGE ON PROCEDURE REGISTER_CONTRACT(VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARCHAR, VARIANT) TO ROLE MDM_STEWARD;
+GRANT USAGE ON PROCEDURE GET_CURRENT_CONTRACT(VARCHAR) TO ROLE DATA_ENGINEER;
+GRANT USAGE ON PROCEDURE RECORD_VALIDATION_RUN(VARCHAR, VARCHAR, VARCHAR, NUMBER, NUMBER, NUMBER, NUMBER, NUMBER, NUMBER, NUMBER, BOOLEAN, BOOLEAN) TO ROLE DATA_ENGINEER;
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- SAMPLE DATA: Register MDM Contracts
+-- ═══════════════════════════════════════════════════════════════════════════
+
+-- Register Salesforce Account Contract
+CALL REGISTER_CONTRACT(
+    'salesforce_account_v1',
+    '1.0.0',
+    'SOURCE_INBOUND',
+    'MDM_CUSTOMER',
+    'RAW_DEV',
+    'RAW_SALESFORCE',
+    'ACCOUNT_RAW',
+    'Sales Operations',
+    'SALESFORCE_CRM',
+    'salesops@company.com',
+    PARSE_JSON('{"freshness_hours": 6, "completeness_min": 0.95}')
+);
+
+-- Register Oracle Customer Contract
+CALL REGISTER_CONTRACT(
+    'oracle_customer_v1',
+    '1.0.0',
+    'SOURCE_INBOUND',
+    'MDM_CUSTOMER',
+    'RAW_DEV',
+    'RAW_ORACLE',
+    'CUSTOMER_RAW',
+    'Finance Operations',
+    'ORACLE_ERP',
+    'finance-ops@company.com',
+    PARSE_JSON('{"freshness_hours": 24, "completeness_min": 0.90}')
+);
+
+-- Register Supplier Product Contract
+CALL REGISTER_CONTRACT(
+    'supplier_product_v1',
+    '1.0.0',
+    'SOURCE_INBOUND',
+    'MDM_PRODUCT',
+    'RAW_DEV',
+    'RAW_SUPPLIER',
+    'PRODUCT_RAW',
+    'Supply Chain Operations',
+    'SUPPLIER_CATALOG',
+    'supply-chain@company.com',
+    PARSE_JSON('{"freshness_hours": 24, "completeness_min": 0.85}')
+);
+
+-- Register Golden Customer Contract
+CALL REGISTER_CONTRACT(
+    'golden_customer_v1',
+    '1.0.0',
+    'GOLDEN_RECORD',
+    'MDM_CUSTOMER',
+    'CURATED_DEV',
+    'MDM_GOLDEN',
+    'GOLDEN_CUSTOMER',
+    'MDM Platform',
+    'SNOWFLAKE_MDM',
+    'mdm-platform@company.com',
+    PARSE_JSON('{"scd_type": 6, "auto_merge_threshold": 0.90, "freshness_hours": 4}')
+);
+
+-- Register Golden Product Contract
+CALL REGISTER_CONTRACT(
+    'golden_product_v1',
+    '1.0.0',
+    'GOLDEN_RECORD',
+    'MDM_PRODUCT',
+    'CURATED_DEV',
+    'MDM_GOLDEN',
+    'GOLDEN_PRODUCT',
+    'MDM Platform',
+    'SNOWFLAKE_MDM',
+    'mdm-platform@company.com',
+    PARSE_JSON('{"scd_type": 6, "auto_merge_threshold": 0.95, "freshness_hours": 4}')
+);
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- VERIFICATION
+-- ═══════════════════════════════════════════════════════════════════════════
+
+SELECT 'Contract Registry Setup Complete' AS STATUS;
+SELECT * FROM VW_CURRENT_CONTRACTS;
